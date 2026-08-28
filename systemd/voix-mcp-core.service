@@ -1,0 +1,32 @@
+[Unit]
+Description=Voix mcp-core server (mcp-core/server.js)
+After=network-online.target
+Wants=network-online.target
+# No After=/Requires= on voix-ollama/voix-kokoro-tts/voix-openclaw-bridge:
+# mcp-core's own backend priority list already falls through when one of
+# them is down, so this doesn't need to wait on any of them specifically —
+# network-online.target is enough ordering.
+
+[Service]
+Type=simple
+User=voix
+WorkingDirectory=/home/orangepi/esp
+Environment=HOME=/home/orangepi
+# .env is bash-export style (`export KEY=value` — see setup-server.js's own
+# readEnvFile()), which EnvironmentFile= does not understand: per
+# systemd.exec(5), each line is split at its first "=" with no special
+# case for a leading "export " token, so an unstripped line would define a
+# variable literally named "export MCP_ACCESS_KEY" instead of
+# MCP_ACCESS_KEY — mcp-core would come up with the real var simply unset,
+# no error. This reads a derived, stripped copy instead. Regenerate it
+# whenever .env changes (a new key appended by setup-server.js, a token
+# rotated, etc.) and restart this unit to pick it up:
+#   sed 's/^export //' /home/orangepi/esp/.env > /home/orangepi/esp/.env.systemd
+#   systemctl restart voix-mcp-core
+EnvironmentFile=/home/orangepi/esp/.env.systemd
+ExecStart=/usr/bin/node /home/orangepi/esp/mcp-core/server.js
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target
